@@ -1,0 +1,12 @@
+*.DS_Store
+.env
+*.idea
+.vscode
+*__pycache__
+.ruff_cache
+.mypy_cache
+.docker
+dist
+docker-compose-local.yml
+lambdas/.aws-sam
+.aws-sam
