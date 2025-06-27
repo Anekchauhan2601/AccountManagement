@@ -1,0 +1,31 @@
+name: Build and deploy ECR
+
+on:
+  workflow_dispatch:
+    inputs:
+      ENVIRONMENT:
+        description: The environement to be updated
+        required: true
+        type: choice
+        options:
+          - develop
+          - production
+          - uat
+  push:
+    branches:
+      - develop
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy-ecr:
+    uses: Axelerant-Fantasy7/actions/.github/workflows/build-ecr-image.yml@main
+    with:
+      ECR_REPOSITORY: accountmanagement
+      CHART: accountmanagement
+      ENVIRONMENT: ${{ inputs.ENVIRONMENT || 'develop' }}
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      PAT_GITHUB: ${{ secrets.PAT_GITHUB }}
+      AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}

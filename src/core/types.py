@@ -1,0 +1,22 @@
+from enum import StrEnum
+
+
+class UserAccessType(StrEnum):
+    DOWNLINE = "DOWNLINE"
+    INDIVIDUAL = "INDIVIDUAL"
+    READ_ONLY = "READ_ONLY"
+
+
+class RoleType(StrEnum):
+    COMPANY_OWNER = "COMPANY_OWNER"
+    MANAGER = "MANAGER"
+    EMPLOYEE = "EMPLOYEE"
+    GROUP_OWNER = "GROUP_OWNER"
+    SUPER_ADMIN = "SUPER_ADMIN"
+    ADMIN = "ADMIN"
+    SUPER_MASTER = "SUPER_MASTER"
+    MASTER = "MASTER"
+    AGENT = "AGENT"
+    OPERATOR = "OPERATOR"
+    BETTOR = "BETTOR"
+    API_INVOKER = "API_INVOKER"

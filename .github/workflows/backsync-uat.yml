@@ -1,0 +1,16 @@
+name: Back sync branches
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - uat
+
+jobs:
+  back-sync:
+    uses: Axelerant-Fantasy7/actions/.github/workflows/backsync.yml@main
+    with:
+      base_branch: "develop"
+      head_branch: "uat"
+    secrets:
+      PAT_GITHUB: ${{ secrets.PAT_GITHUB }}

@@ -1,0 +1,50 @@
+services:
+  app:
+    image: ${APP_NAME}
+    container_name: ${APP_NAME}
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    ports:
+      - "${APP_PORT}:${APP_PORT}"
+    networks:
+      - default
+    depends_on:
+      - postgresql
+      - redis
+
+  postgresql:
+    image: postgres:16.1-alpine
+    container_name: ${APP_NAME}-postgres
+    environment:
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: ${DATABASE_NAME}
+    ports:
+      - "${DATABASE_PORT}:5432"
+    volumes:
+      - .docker/postgresql_data:/var/lib/postgresql/data
+    networks:
+      - default
+
+  redis:
+    image: redis:7.2.3-alpine
+    container_name: ${APP_NAME}-redis
+    command: /bin/sh -c "redis-server --requirepass ${REDIS_PASSWORD}"
+    ports:
+      - "${REDIS_PORT}:6379"
+    volumes:
+      - .docker/redis_data:/data
+    networks:
+      - default
+
+volumes:
+  postgresql_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  default:
+    name: ${APP_NAME}
+    driver: bridge

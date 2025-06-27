@@ -1,0 +1,14 @@
+name: Lint
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop
+      - uat
+      - production
+  pull_request:
+
+jobs:
+  lint:
+    uses: Axelerant-Fantasy7/actions/.github/workflows/lint-py.yml@main
