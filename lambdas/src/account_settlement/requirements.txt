@@ -1,0 +1,7 @@
+psycopg==3.2.3
+psycopg-binary==3.2.3
+httpx==0.27.2
+pydantic
+redis
+orjson==3.10.7
+confluent-kafka==2.10.1

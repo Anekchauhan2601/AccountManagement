@@ -1,0 +1,154 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: SAM Template for AccountManagement Lambdas
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 256
+    Tracing: Active
+    LoggingConfig:
+      LogFormat: JSON
+  Api:
+    TracingEnabled: true
+
+Parameters:
+  Environment:
+    Type: String
+    Default: develop
+    AllowedValues:
+      - develop
+      - uat
+      - production
+    Description: Environment to deploy the lambda
+  SecurityGroupId:
+    Type: String
+    Description: Security Group ID specific to the current VPC
+  SubnetIds:
+    Type: CommaDelimitedList
+    Description: A list of comma-separated subnet id values
+
+Mappings:
+  UrlMap:
+    develop:
+      UserServiceUrl: "http://userservice-develop.fantasy7.internal"
+      BettingEngineUrl: "http://bettingengine-develop.fantasy7.internal"
+      AccountManagementUrl: "http://accountmanagement-develop.fantasy7.internal"
+      BookmakerDataUrl: "http://bookmakerdata-develop.fantasy7.internal"
+      FancyDataUrl: "http://fancydata-develop.fantasy7.internal"
+    uat:
+      UserServiceUrl: "http://api-uat.fantasy7.int/userservice"
+      BettingEngineUrl: "https://api-uat.fantasy7.in/bettingengine"
+      AccountManagementUrl: "https://api-uat.fantasy7.in/accountmanagement"
+      BookmakerDataUrl: "https://api-uat.fantasy7.in/bookmakerdata"
+      FancyDataUrl: "https://api-uat.fantasy7.in/fancydata"
+    production:
+      UserServiceUrl: "http://api.fantasy7.int/userservice"
+      BettingEngineUrl: "https://api.fantasy7.in/bettingengine"
+      AccountManagementUrl: "https://api.fantasy7.in/accountmanagement"
+      BookmakerDataUrl: "https://api.fantasy7.in/bookmakerdata"
+      FancyDataUrl: "https://api.fantasy7.in/fancydata"
+
+Resources:
+  AccountsVsBetPlacementValidator:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/accounts_vs_bet_placement_validator/
+      FunctionName: !Sub "accounts-vs-bet-placement-validator-${Environment}"
+      Handler: accounts_vs_bet_placement_validator.accounts_vs_bet_placement_validator
+      Runtime: python3.11
+      PackageType: Zip
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AWSLambdaVPCAccessExecutionRole
+      Architectures:
+        - x86_64
+      Events:
+        CronEvent:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 0/8 * * ? *)
+      VpcConfig:
+        SecurityGroupIds:
+          - !Ref SecurityGroupId
+        SubnetIds: !Ref SubnetIds
+      Environment:
+        Variables:
+          DATABASE_USER: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_USER}}"
+          DATABASE_PASSWORD: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_PASSWORD}}"
+          DATABASE_HOST: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_HOST}}"
+          DATABASE_PORT: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_PORT}}"
+          API_INVOKER_USERNAME: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:API_INVOKER_USERNAME}}"
+          API_INVOKER_PASSWORD: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:API_INVOKER_PASSWORD}}"
+          DATABASE_NAME: accountmanagement
+
+          BETTING_ENGINE_URL:
+            !FindInMap [UrlMap, !Ref Environment, BettingEngineUrl]
+          ACCOUNT_MANAGEMENT_URL:
+            !FindInMap [UrlMap, !Ref Environment, AccountManagementUrl]
+          USER_SERVICE_URL:
+            !FindInMap [UrlMap, !Ref Environment, UserServiceUrl]
+          # INVOKER_USERNAME: !Sub '{{resolve:secretsmanager:invoker_credentials_${Environment}_ap-southeast-1:SecretString:INVOKER_USERNAME}}'
+          # INVOKER_PASSWORD: !Sub '{{resolve:secretsmanager:invoker_credentials_${Environment}_ap-southeast-1:SecretString:INVOKER_PASSWORD}}'
+
+  AccountSettlementFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/account_settlement/
+      FunctionName: !Sub "account-settlement-handler-${Environment}"
+      Handler: account_settlement_function.account_settlement_handler
+      Runtime: python3.11
+      PackageType: Zip
+      Timeout: 300
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AWSLambdaSQSQueueExecutionRole
+        - AWSLambdaVPCAccessExecutionRole
+      Architectures:
+        - x86_64
+      Events:
+        Trigger:
+          Type: SQS
+          Properties:
+            Queue: !Sub "arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:account_settlement_queue_${Environment}"
+            BatchSize: 1
+      VpcConfig:
+        SecurityGroupIds:
+          - !Ref SecurityGroupId
+        SubnetIds: !Ref SubnetIds
+      Environment:
+        Variables:
+          DATABASE_USER: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_USER}}"
+          DATABASE_PASSWORD: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_PASSWORD}}"
+          DATABASE_HOST: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_HOST}}"
+          DATABASE_PORT: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:DATABASE_PORT}}"
+          API_INVOKER_USERNAME: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:API_INVOKER_USERNAME}}"
+          API_INVOKER_PASSWORD: !Sub "{{resolve:secretsmanager:config_${Environment}_ap-southeast-1:SecretString:API_INVOKER_PASSWORD}}"
+          BETTING_DATABASE_USER: !Sub "{{resolve:secretsmanager:rds_bettingengine_${Environment}:SecretString:DATABASE_USER}}"
+          BETTING_DATABASE_PASSWORD: !Sub "{{resolve:secretsmanager:rds_bettingengine_${Environment}:SecretString:DATABASE_PASSWORD}}"
+          BETTING_DATABASE_HOST: !Sub "{{resolve:secretsmanager:rds_bettingengine_${Environment}:SecretString:DATABASE_HOST}}"
+          BETTING_DATABASE_PORT: 5432
+          BETTING_SERVICE_DATABASE_NAME: bettingengineservice
+          DATABASE_NAME: accountmanagement
+          BETTING_ENGINE_URL:
+            !FindInMap [UrlMap, !Ref Environment, BettingEngineUrl]
+          USER_SERVICE_URL:
+            !FindInMap [UrlMap, !Ref Environment, UserServiceUrl]
+          BOOKMAKERDATA_SERVICE_URL:
+            !FindInMap [UrlMap, !Ref Environment, BookmakerDataUrl]
+          FANCYDATA_SERVICE_URL:
+            !FindInMap [UrlMap, !Ref Environment, FancyDataUrl]
+          REDIS_HOST: !Sub "{{resolve:secretsmanager:redis_credentials_${Environment}_ap-southeast-1:SecretString:REDIS_HOST}}"
+          REDIS_PORT: !Sub "{{resolve:secretsmanager:redis_credentials_${Environment}_ap-southeast-1:SecretString:REDIS_PORT}}"
+
+          # Kafka configuration
+          PRODUCER_BOOTSTRAP_SERVER: pkc-312o0.ap-southeast-1.aws.confluent.cloud:9092
+          SETTLEMENT_KAFKA_TOPIC: develop_market_settlement
+          CONFLUENT_API_KEY: K4VBG4FFUDXO6JUO
+          CONFLUENT_API_SECRET: S2vGYYRjUncl6qILEaei8pewNusCSlqK/iSEMtZqwYpzJCTOzv8F6/8mvc+LmYZM
+          KAFKA_PRODUCER_MAX_RETRIES: 3
+          KAFKA_PRODUCER_INITIAL_BACKOFF: 0.1  # 100ms
+          KAFKA_PRODUCER_MAX_BACKOFF: 1.0  # 1 second
+          KAFKA_PRODUCER_ACKS: "1"  # all, 1, or 0
+          KAFKA_PRODUCER_MAX_IN_FLIGHT: 1  # Maximum number of unacknowledged requests
+          KAFKA_PRODUCER_CLIENT_ID: market-settlement-producer
